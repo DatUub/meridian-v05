@@ -346,10 +346,23 @@ pub fn last_kv_receipt(log: &str) -> Option<KvReceipt> {
 /// True when `(internal, output)` matches the declared console baseline.
 #[allow(dead_code)]
 pub fn matches_console_baseline(console: &str, internal: &str, output: &str) -> bool {
-    match console.to_ascii_lowercase().as_str() {
-        "series-s" | "ss" => internal == "1280x720" && output == "1920x1080",
-        "series-x" | "sx" => internal == "2560x1440" && output == "3840x2160",
-        _ => false,
+    baseline_mismatch_reason(console, internal, output).is_none()
+}
+
+/// Returns an explicit mismatch reason when `(internal, output)` does not match the console baseline.
+#[allow(dead_code)]
+pub fn baseline_mismatch_reason(console: &str, internal: &str, output: &str) -> Option<String> {
+    let (want_internal, want_output) = match console.to_ascii_lowercase().as_str() {
+        "series-s" | "ss" => ("1280x720", "1920x1080"),
+        "series-x" | "sx" => ("2560x1440", "3840x2160"),
+        _ => return Some(format!("unknown console profile '{console}'")),
+    };
+    if internal == want_internal && output == want_output {
+        None
+    } else {
+        Some(format!(
+            "{console} baseline expects {want_internal} internal -> {want_output} output, got {internal} internal -> {output} output"
+        ))
     }
 }
 
@@ -681,6 +694,10 @@ mod tests {
         assert_eq!(r.native_f16, Some(true));
         assert!(matches_console_baseline("series-s", "1280x720", "1920x1080"));
         assert!(matches_console_baseline("series-x", "2560x1440", "3840x2160"));
+        assert!(!matches_console_baseline("series-s", "1920x1080", "1920x1080"));
+        let mismatch = baseline_mismatch_reason("series-s", "1920x1080", "1920x1080").unwrap();
+        assert!(mismatch.contains("1280x720 internal -> 1920x1080 output"), "{mismatch}");
+        assert!(mismatch.contains("got 1920x1080 internal -> 1920x1080 output"), "{mismatch}");
         assert!(!matches_console_baseline("series-x", "1280x720", "1920x1080"));
     }
 

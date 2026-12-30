@@ -1,9 +1,10 @@
 # The fair test (actiVIty, since 11 Dec 2026): every build runs the way a Series S or Series X runs.
 #  - The game's own settings for that console (fair\profiles\<console>.ini: the 90 values the game picks itself on
 #    each console). One change from console for every build: 60 fps (as JAXE runs).
-#  - Every build-side shortcut forced off (Get-FairEnv): the game's own upscaler and render size, every texture
-#    level, the game's own distance (LOD), full ray tracing builds, the game's shader precision, every effect on,
-#    no draws or pipelines left out.
+#  - Every build-side shortcut forced off (Get-FairEnv): external host upscalers (DLSS/FSR/XeSS) and FrameGen off
+#    while keeping the title's 2/3 console internal render scale (UPSCALER_SCALE=0.6667: 720p->1080p on Series S,
+#    1440p->4K on Series X), every texture level, the game's own distance (LOD), full ray tracing builds, the game's
+#    shader precision, every effect on, no draws or pipelines left out.
 #  - A read-back (Add-FairReadback, added by Setup): the build prints the settings it really runs with after every
 #    settings change, so the zip shows whether the console values held.
 # A build that crashes with one of these gets its own default for it back, and the zip says so (the actiVIty team

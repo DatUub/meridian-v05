@@ -509,4 +509,13 @@ mod shadow_output_tests {
         assert!(diff.contains("receipt=present"), "{diff}");
         assert!(diff.contains("baseline=pass"), "{diff}");
     }
+
+    #[test]
+    fn series_s_1080p_internal_fails_baseline_check() {
+        let log = "profile=series-s internal=1920x1080 output=1920x1080 upscaler=off";
+        let receipt = super::complete_receipt_from_log(log).expect("complete receipt");
+        assert_eq!(super::check_kv_baseline("series-s", Some(&receipt)), super::BaselineVerdict::Fail);
+        let diff = format_audit_diff(&view("", log), Some(good_csv()));
+        assert!(diff.contains("baseline=fail"), "{diff}");
+    }
 }

@@ -47,7 +47,9 @@ const OTHER_FAMILY_PREFIXES: [&str; 29] = [
 ];
 
 // Hard locks of the [picture] section; they win over any preset key.
-const PICTURE_LOCKS: [(&str, &str); 14] = [
+// Note: `draw_scale` is intentionally omitted so builds keep the console's 2/3 internal scale
+// (1280x720 -> 1920x1080 on Series S, 2560x1440 -> 3840x2160 on Series X) rather than forcing 100%.
+const PICTURE_LOCKS: [(&str, &str); 13] = [
     ("upscaler", "off"),
     ("frame_generation", "off"),
     ("ray_reconstruction", "off"),
@@ -59,7 +61,6 @@ const PICTURE_LOCKS: [(&str, &str); 14] = [
     ("aim_vignette", "on"),
     ("dark_edges", "on"),
     ("heat_haze", "on"),
-    ("draw_scale", "100%"),
     ("crowd_density", "100%"),
     ("traffic_density", "100%"),
 ];
@@ -144,7 +145,7 @@ pub fn environment(
         push_var(&mut out, format!("{prefix}MFG_UNLOCKER"), Some("0".to_string()));
         push_var(&mut out, format!("{prefix}NO_MFG_UNLOCKER"), Some("1".to_string()));
         push_var(&mut out, format!("{prefix}RR"), Some("0".to_string()));
-        push_var(&mut out, format!("{prefix}DRAW_SCALE"), Some("1.0".to_string()));
+        push_var(&mut out, format!("{prefix}DRAW_SCALE"), None);
         push_var(&mut out, format!("{prefix}CROWD_DENSITY"), Some("1.0".to_string()));
         push_var(&mut out, format!("{prefix}TRAFFIC_DENSITY"), Some("1.0".to_string()));
         push_var(&mut out, format!("{prefix}FRAME_RATE"), Some(cap.clone()));
@@ -1438,7 +1439,7 @@ mod tests {
             assert_eq!(value_of(&env, "VICTORY_MFG_UNLOCKER"), Some(Some("0")));
             assert_eq!(value_of(&env, "VICTORY_NO_MFG_UNLOCKER"), Some(Some("1")));
             assert_eq!(value_of(&env, "VICTORY_RR"), Some(Some("0")));
-            assert_eq!(value_of(&env, "VICTORY_DRAW_SCALE"), Some(Some("1.0")));
+            assert_eq!(value_of(&env, "VICTORY_DRAW_SCALE"), Some(None));
             assert_eq!(value_of(&env, "VICTORY_CROWD_DENSITY"), Some(Some("1.0")));
             assert_eq!(value_of(&env, "VICTORY_TRAFFIC_DENSITY"), Some(Some("1.0")));
             assert_eq!(value_of(&env, "VICTORY_FRAME_INTERVAL_MS"), Some(Some("0")));
@@ -1567,7 +1568,6 @@ mod tests {
 [picture]
 resolution = 1920x1080
 frame_rate = 60 ; console 30
-scaling_mode = 1/1
 taa = 2
 motion_blur = on
 motion_blur_limit = 16
@@ -1714,6 +1714,8 @@ texture_level_bias = -1.5
             assert_eq!(ini_value(&sections, "picture", key), Some(value), "lock {key}");
         }
         assert_eq!(ini_value(&sections, "picture", "resolution"), Some("1920x1080"));
+        assert_eq!(ini_value(&sections, "picture", "draw_scale"), None);
+        assert_eq!(ini_value(&sections, "picture", "scaling_mode"), None);
         assert_eq!(ini_value(&sections, "picture", "frame_rate"), Some("60"));
         assert_eq!(ini_value(&sections, "picture", "sync_interval"), Some("1"));
         assert_eq!(ini_value(&sections, "untested", "desired_fps"), Some("60"));

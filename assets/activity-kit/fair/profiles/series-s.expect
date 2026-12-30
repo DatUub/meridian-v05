@@ -1,6 +1,5 @@
 resolution=1920x1080
 frame_rate=60
-scaling_mode=1/1
 taa=2
 motion_blur=on
 motion_blur_limit=16
