@@ -1,0 +1,192 @@
+# Automated Windows release workflow: builds, smoke-tests, signs with the locked local signer,
+# verifies against src-tauri/tauri.conf.json, publishes the GitHub release, and updates only the
+# matching channel manifest on the updater branch.
+#
+# Required repository secrets:
+#   TAURI_SIGNING_PRIVATE_KEY          Contents of the encrypted updater private key file
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD Non-empty passphrase for that key
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and publish (e.g. v0.5.0-rc.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Resolve tag and verify version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { $env:GITHUB_REF_NAME }
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
+            throw "Tag '$tag' is not a valid release tag (expected vX.Y.Z or vX.Y.Z-prerelease)."
+          }
+          $tagVersion = $Matches[1]
+          $confVersion = (Get-Content -Raw 'src-tauri/tauri.conf.json' | ConvertFrom-Json).version
+          if ($confVersion -cne $tagVersion) {
+            throw "Tag '$tag' does not match src-tauri/tauri.conf.json version '$confVersion'."
+          }
+          $isPrerelease = if ($tagVersion.Contains('-')) { 'true' } else { 'false' }
+          $manifestName = if ($isPrerelease -eq 'true') { 'meridian-beta.json' } else { 'meridian-latest.json' }
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VERSION=$tagVersion" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "IS_PRERELEASE=$isPrerelease" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MANIFEST_NAME=$manifestName" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Releasing $tag (version=$tagVersion, prerelease=$isPrerelease, manifest=$manifestName)"
+
+      - name: Verify signing secrets are configured
+        shell: pwsh
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          HAS_PASS: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:HAS_KEY -ne 'true') {
+            throw 'Missing repository secret TAURI_SIGNING_PRIVATE_KEY.'
+          }
+          if ($env:HAS_PASS -ne 'true') {
+            throw 'Missing repository secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD (use a passphrase-protected key).'
+          }
+
+      - name: Build Windows runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sep = [char]0x1f
+          $env:CARGO_ENCODED_RUSTFLAGS = "-C${sep}target-feature=+crt-static${sep}--remap-path-prefix=$env:GITHUB_WORKSPACE=.${sep}--remap-path-prefix=$env:USERPROFILE\.cargo\registry\src=cargo"
+          cargo build --release --locked --manifest-path runner/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and package Meridian Windows ZIPs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sep = [char]0x1f
+          $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:GITHUB_WORKSPACE=.${sep}--remap-path-prefix=$env:USERPROFILE\.cargo\registry\src=cargo"
+          cargo build --release --locked -p meridian-egui -p meridian --bins
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/package.py release target/release/meridian-egui.exe out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke-test extracted portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $smokeDir = Join-Path $env:RUNNER_TEMP "meridian-smoke-$env:VERSION"
+          if (Test-Path -LiteralPath $smokeDir) { Remove-Item -LiteralPath $smokeDir -Recurse -Force }
+          Expand-Archive -LiteralPath "out\Meridian-$env:VERSION-win-x64.zip" -DestinationPath $smokeDir -Force
+          $appDir = Join-Path $smokeDir 'Meridian'
+          & (Join-Path $appDir 'meridian-audit.exe') --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "meridian-audit.exe --help exited $LASTEXITCODE" }
+          & (Join-Path $appDir 'meridian-cli.exe') --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "meridian-cli.exe --help exited $LASTEXITCODE" }
+          Remove-Item -LiteralPath $smokeDir -Recurse -Force
+
+      - name: Install locked signer dependencies
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/prepare-signer.ps1
+
+      - name: Sign update ZIP and verify signature
+        shell: pwsh
+        env:
+          TAURI_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "out\Meridian-$env:VERSION-update-win-x64.zip"
+          & node tools\signer\node_modules\@tauri-apps\cli\tauri.js signer sign -v $zip
+          if ($LASTEXITCODE -ne 0) { throw "Signing failed with exit code $LASTEXITCODE." }
+          cargo run --locked --manifest-path src-tauri/Cargo.toml --example verify_update -- $zip
+          if ($LASTEXITCODE -ne 0) { throw "Signature verification failed with exit code $LASTEXITCODE." }
+
+      - name: Generate updater manifest and SHA256SUMS
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "out\Meridian-$env:VERSION-update-win-x64.zip"
+          $channel = if ($env:IS_PRERELEASE -eq 'true') { @('--beta') } else { @() }
+          python tools/package.py manifest @channel $zip "$zip.sig" out
+          if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed with exit code $LASTEXITCODE." }
+          $files = @(
+            "Meridian-$env:VERSION-win-x64.zip",
+            "Meridian-$env:VERSION-update-win-x64.zip",
+            "Meridian-$env:VERSION-update-win-x64.zip.sig",
+            $env:MANIFEST_NAME
+          )
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash -Algorithm SHA256 (Join-Path out $f)).Hash.ToLowerInvariant()
+            "$h  $f"
+          }
+          $sumsPath = Join-Path (Get-Location) "out\SHA256SUMS-$env:VERSION.txt"
+          [System.IO.File]::WriteAllText($sumsPath, (($lines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+          Get-Content $sumsPath
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $assets = @(
+            "out\Meridian-$env:VERSION-win-x64.zip",
+            "out\Meridian-$env:VERSION-update-win-x64.zip",
+            "out\Meridian-$env:VERSION-update-win-x64.zip.sig",
+            "out\$env:MANIFEST_NAME",
+            "out\SHA256SUMS-$env:VERSION.txt"
+          )
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG @assets --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed.' }
+          } else {
+            $flags = if ($env:IS_PRERELEASE -eq 'true') { @('--prerelease') } else { @('--latest') }
+            gh release create $env:TAG @assets --title $env:TAG --generate-notes @flags
+            if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }
+          }
+
+      - name: Update updater branch manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git fetch origin updater:refs/remotes/origin/updater
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch origin/updater.' }
+          $wt = Join-Path $env:RUNNER_TEMP 'updater-wt'
+          if (Test-Path -LiteralPath $wt) { Remove-Item -LiteralPath $wt -Recurse -Force }
+          git worktree add --detach $wt refs/remotes/origin/updater
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create updater worktree.' }
+          try {
+            Copy-Item -LiteralPath "out\$env:MANIFEST_NAME" -Destination (Join-Path $wt $env:MANIFEST_NAME) -Force
+            git -C $wt add $env:MANIFEST_NAME
+            git -C $wt diff --cached --quiet
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "No manifest changes to push for $env:MANIFEST_NAME."
+            } else {
+              git -C $wt -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update $env:MANIFEST_NAME to $env:VERSION"
+              if ($LASTEXITCODE -ne 0) { throw 'Failed to commit updater manifest.' }
+              git -C $wt push origin HEAD:refs/heads/updater
+              if ($LASTEXITCODE -ne 0) { throw 'Failed to push updater branch.' }
+            }
+          } finally {
+            git worktree remove --force $wt
+          }
