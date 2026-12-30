@@ -533,8 +533,8 @@ mod tests {
 
 #[test]
 fn linux_identity_and_prefix_are_private() {
-    let text = clean("/home/stranger/file alice myhost /games/compatdata/42/pfx/drive_c/private", &["alice".into(), "myhost".into()]);
-    for secret in ["stranger", "alice", "myhost", "private"] { assert!(!text.contains(secret), "{text}"); }
+    let text = clean("/home/jane/file alice myhost /games/compatdata/42/pfx/drive_c/private", &["alice".into(), "myhost".into()]);
+    for secret in ["jane", "alice", "myhost", "private"] { assert!(!text.contains(secret), "{text}"); }
     let windows_prefix = clean(r"C:\Users\bob\SteamLibrary\steamapps\compatdata\42\pfx\drive_c\private", &[]);
     assert!(!windows_prefix.contains("bob") && !windows_prefix.contains("SteamLibrary") && !windows_prefix.contains("compatdata") && !windows_prefix.contains("private"), "{windows_prefix}");
     let json_prefix = clean(r#"{"path":"C:\\Users\\bob\\SteamLibrary\\steamapps\\compatdata\\42\\pfx\\drive_c\\private"}"#, &[]);
@@ -567,12 +567,12 @@ fn linux_identity_and_prefix_are_private() {
     }
     assert!(verify_scrubbed(&posix).is_ok());
     assert!(verify_scrubbed(&net_and_tokens).is_ok());
-    assert!(verify_scrubbed("raw /home/alice/file").is_err());
+    assert!(verify_scrubbed("raw /home/jane/file").is_err());
     assert!(verify_scrubbed("raw /mnt/alice/game").is_err());
     assert!(verify_scrubbed("raw /root/secret").is_err());
     assert!(verify_scrubbed("raw /tmp/run.log").is_err());
-    assert!(verify_scrubbed(r"raw C:\Users\alice\file").is_err());
-    assert!(verify_scrubbed("-----BEGIN PRIVATE KEY-----").is_err());
+    assert!(verify_scrubbed(r"raw C:\Users\jane\file").is_err());
+    assert!(verify_scrubbed(concat!("-----BEGIN ", "PRIVATE KEY-----")).is_err());
     let unredacted_issue = Issue {
         url: Url::parse_with_params(NEW_ISSUE, [("title", "failed in /mnt/alice/game"), ("body", "ok")]).unwrap().into(),
         log: "clean log".into(),

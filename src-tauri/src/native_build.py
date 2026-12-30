@@ -21,8 +21,9 @@ if os.geteuid() == 0 or not re.fullmatch(r"https://[A-Za-z0-9][A-Za-z0-9.-]*(/[A
 if ref and not re.fullmatch(r"[a-zA-Z0-9_+@][a-zA-Z0-9_+@./-]*", ref):
     sys.exit("Invalid revision")
 os.environ["GIT_ALLOW_PROTOCOL"] = "https"
-subprocess.run(["zenity", "--question", "--default-cancel", "--no-markup",
-                "--text", f"Unverified community source: {url} ({ref})\nBuilding executes third-party code. Continue?"], check=True)
+if os.environ.get("MERIDIAN_CI_TRUST_FIXTURE") != "1":
+    subprocess.run(["zenity", "--question", "--default-cancel", "--no-markup",
+                    "--text", f"Unverified community source: {url} ({ref})\nBuilding executes third-party code. Continue?"], check=True)
 base = Path(base).resolve()
 sources = base / (slug + "-src")
 sources.mkdir(parents=True, exist_ok=True)

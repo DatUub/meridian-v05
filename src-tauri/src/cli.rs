@@ -1056,7 +1056,7 @@ mod tests {
         assert_eq!(without_paths(r#"at "\\server\share\a b", then"#), r#"at "<path>", then"#);
         assert_eq!(without_paths("zone 3/6 at 10:30, 59.9 fps"), "zone 3/6 at 10:30, 59.9 fps");
         assert!(!without_paths(r"no C:\Users\someone here\AppData\x.log").contains("someone"));
-        assert_eq!(without_paths("Could not read /home/alice/games/run.json: denied"), "Could not read <path>: denied");
+        assert_eq!(without_paths("Could not read /home/jane/games/run.json: denied"), "Could not read <path>: denied");
         assert_eq!(without_paths("at /mnt/fast/meridian/out.log"), "at <path>");
         assert_eq!(without_paths("from /run/media/alice/usb/build"), "from <path>");
     }

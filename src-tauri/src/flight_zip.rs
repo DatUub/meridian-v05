@@ -577,7 +577,7 @@ fn private_csv_and_prefix_exclusion() {
     assert!(allowed_file("warmup/load.csv"));
     assert!(allowed_file("measured/load.csv"));
     assert_eq!(private_csv(b"User Name,hostname,time\njoe,pc,1.0\n").unwrap(), b"User Name,hostname,time\n<private>,<private>,1.0\n");
-    let clean = private_csv(b"label,time\n\"/home/stranger/file, test\",1.020\n").unwrap();
+    let clean = private_csv(b"label,time\n\"/home/jane/file, test\",1.020\n").unwrap();
     assert_eq!(String::from_utf8(clean).unwrap(), "label,time\n\"/home/<user>/file, test\",1.020\n");
 }
 

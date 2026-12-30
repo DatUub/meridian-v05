@@ -1,7 +1,7 @@
 //! Local, unprivileged inventory. No host names, PCI addresses or serials in the result.
 use super::*;
 #[cfg(target_os = "linux")]
-use std::fs;
+use std::{fs, path::Path};
 
 fn inventory(cpuinfo: &str, meminfo: &str, release: &str, pci: &str, smi: Option<String>) -> Base {
     fn field(line: &str) -> Option<(&str, &str)> {

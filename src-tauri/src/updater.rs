@@ -100,7 +100,7 @@ try {
     $locked = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Object { $_.Extension -in ".exe", ".dll" } |
         ForEach-Object { Join-Path $Target $_.FullName.Substring($payload.Length).TrimStart("\") } | Where-Object { Test-Path -LiteralPath $_ })
     for ($waited = 0; $locked; $waited++) {
-        $locked = @($locked | Where-Object { try { [IO.File]::Open($_, "Open", "ReadWrite", "None").Close(); $false } catch [IO.IOException] { $true } catch { $false } })
+        $locked = @($locked | Where-Object { try { [IO.File]::Open($_, "Open", "ReadWrite", "None").Close(); $false } catch { $true } })
         if (-not $locked) { break }
         if ($waited -ge $LockWait) { throw ("nothing was changed, because these are still in use: " + ($locked -join ", ")) }
         Start-Sleep -Seconds 1
