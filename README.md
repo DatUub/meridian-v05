@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: GPL-3.0-only" src="https://img.shields.io/badge/license-GPL--3.0--only-0f766e?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/license-AGPL--3.0--only-0f766e?style=flat-square"></a>
   <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-334155?style=flat-square">
   <img alt="Native UI: egui" src="https://img.shields.io/badge/native_UI-egui-334155?style=flat-square">
   <img alt="Platform: Windows | Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-334155?style=flat-square">
@@ -19,7 +19,7 @@
 
 **Uniform benchmarking & parity verification.**
 
-Meridian measures game builds under one published set of rules and checks from each build's own log that it followed them. It is a neutral, reproducible and open standard for the scene: the same route, the same settings and the same checks for every build, with nothing hidden and no favourites. The code, the rules and the checks are in this repository under `GPL-3.0-only`.
+Meridian measures game builds under one published set of rules and checks from each build's own log that it followed them. It is a neutral, reproducible and open standard for the scene: the same route, the same settings and the same checks for every build, with nothing hidden and no favourites. The code, the rules and the checks are in this repository under `AGPL-3.0-only`.
 
 Meridian was called **Dora Bench** until v0.2.0-rc3a. See [Coming from Dora Bench](#coming-from-dora-bench).
 
@@ -395,7 +395,11 @@ Do not change `latest.json` on that branch. v0.2.0-rc3, v0.2.0-rc3a and v0.3.0-b
 
 Copyright (C) 2026 ERROR890 and contributors. Upstream components retain their respective copyrights and license notices; see [CREDITS.md](CREDITS.md) and [runner/CREDITS.md](runner/CREDITS.md).
 
-Meridian is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3 only (`GPL-3.0-only`). It is distributed without any warranty. See [LICENSE](LICENSE) for the full text.
+Meridian is free software: starting with `v0.5.0`, you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). It is distributed without any warranty. See [LICENSE](LICENSE) for the full text. Earlier releases (`v0.4.6`, `v0.5.0-rc.1`, `v0.5.0-rc.2`) remain under their published `GPL-3.0-only` terms, and upstream components keep their respective licenses in [CREDITS.md](CREDITS.md) and [runner/CREDITS.md](runner/CREDITS.md).
+
+### Trademark & Branding
+
+The name **"Meridian"** and its logo are not granted by the AGPL-3.0 code license and may not be used to brand modified forks or redistributed builds without permission.
 
 **ScikuVRC** created the original [LUNA Benchmark Studio](https://github.com/ScikuVRC/luna-benchmark-studio). Meridian (called Dora Bench until v0.2.0-rc3a) grew out of that app and also adapts preflight, freecam, audit, and family detection code from [DatUub/activity-workbench](https://github.com/DatUub/activity-workbench) (`GPL-3.0-or-later`) in its live `src-tauri` code path. See [CREDITS.md](CREDITS.md) for the full attribution and modification record.
 

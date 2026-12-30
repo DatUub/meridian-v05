@@ -92,7 +92,7 @@ Meridian {version} with later changes, commit {commit} of https://github.com/ERR
 The app still shows v{version}.
 Bench rules: {rules}. Don't rank its results together with results from other rules.
 
-Meridian: GPL-3.0-only, see LICENSE, CREDITS.md and runner/CREDITS.md.
+Meridian: AGPL-3.0-only, see LICENSE, CREDITS.md and runner/CREDITS.md.
 """
 
 

@@ -62,7 +62,7 @@ scan_added_homes() {
   fail=1
 }
 
-license_bad() { grep -E '^[[:space:]]*license[[:space:]]*=' | grep -vqE '"GPL-3\.0-only"'; }
+license_bad() { grep -E '^[[:space:]]*license[[:space:]]*=' | grep -vqE '"(AGPL-3\.0-only|GPL-3\.0-only)"'; }
 
 staged() {
   git diff --cached --no-color --no-ext-diff -U0 --diff-filter=ACMR | awk '
@@ -80,7 +80,7 @@ staged() {
   while IFS= read -r f; do
     case $f in
       Cargo.toml | */Cargo.toml)
-        if git show ":$f" | license_bad; then say "$f: license must be \"GPL-3.0-only\""; fi ;;
+        if git show ":$f" | license_bad; then say "$f: license must be \"AGPL-3.0-only\" or \"GPL-3.0-only\""; fi ;;
     esac
     if printf '%s\n' "$f" | grep -qE "$NOTES" && git show ":$f" | grep -q "$EM"; then
       say "$f: release notes must not contain an em dash"
@@ -96,9 +96,9 @@ staged() {
 }
 
 tree() {
-  git grep -nE '^[[:space:]]*license[[:space:]]*=' -- '*Cargo.toml' | grep -vE '"GPL-3\.0-only"' | cut -d: -f1,2 |
-    while IFS= read -r where; do echo "guards: license must be \"GPL-3.0-only\" at $where" >&2; done
-  if git grep -nE '^[[:space:]]*license[[:space:]]*=' -- '*Cargo.toml' | grep -vqE '"GPL-3\.0-only"'; then fail=1; fi
+  git grep -nE '^[[:space:]]*license[[:space:]]*=' -- '*Cargo.toml' | grep -vE '"(AGPL-3\.0-only|GPL-3\.0-only)"' | cut -d: -f1,2 |
+    while IFS= read -r where; do echo "guards: license must be \"AGPL-3.0-only\" or \"GPL-3.0-only\" at $where" >&2; done
+  if git grep -nE '^[[:space:]]*license[[:space:]]*=' -- '*Cargo.toml' | grep -vqE '"(AGPL-3\.0-only|GPL-3\.0-only)"'; then fail=1; fi
 
   if git grep -qIE -e "$TOKENS"; then
     git grep -nIE -e "$TOKENS" | cut -d: -f1,2 | while IFS= read -r where; do echo "guards: token or private key at $where" >&2; done
