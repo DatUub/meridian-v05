@@ -19,4 +19,8 @@
 
 ## Legacy result compatibility
 
-Meridian v0.2 and v0.3 originally used a port of VIrage by The VIrage Team (VIrage) for flight runs. Meridian v0.4 replaced that runtime with Meridian's own native flight runner. Legacy compatibility code remains only for opening and checking saved results from those versions, and their results are not compared with new flights.
+Meridian v0.2 and v0.3 used a flight program derived from [VIrage](https://github.com/VIrage-bench/VIrage) by The VIrage Team (`GPL-3.0-or-later`), through Meridian's vIrager fork of VIrage 0.7.3 and its later Rust port. We credit The VIrage Team and vIrager contributors for that work.
+
+The initial `meridian-city` track structure (commit `59a5724`) was also modeled on `virage-reference` from VIrage (the same six zone kinds, ordering, 60/60/60/51/46/172 s durations, and day/night transitions), with different camera paths that have since been moved.
+
+Meridian v0.4.0 replaced the VIrage-derived runtime, DLL, and reference tracks with `meridian-runner`. The desktop app retains compatibility code only for opening and checking saved v0.2/v0.3 results, and those results are never compared with new flights. The [original v0.3.1 flight credits](https://github.com/ERROR890/meridian/blob/3544d4cc3728e16ea7af789c77dd5fbaddcc8f05/flight/CREDITS.md) preserve the complete historical attribution.

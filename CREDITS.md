@@ -8,6 +8,14 @@ Meridian is licensed under `GPL-3.0-only` (see `LICENSE`). Upstream components a
 
 Meridian (called Dora Bench until v0.2.0-rc3a) grew out of [LUNA Benchmark Studio](https://github.com/ScikuVRC/luna-benchmark-studio) by **ScikuVRC**.
 
+### VIrage (`GPL-3.0-or-later`)
+
+Upstream repository: <https://github.com/VIrage-bench/VIrage>
+
+Freecam flights in Meridian v0.2 and v0.3 ran on [VIrage](https://github.com/VIrage-bench/VIrage) by **The VIrage Team** (`GPL-3.0-or-later`) and a port of it (through Meridian's vIrager fork and its later Rust port). Meridian v0.4.0 replaced that runtime, its DLL, and its tracks with `meridian-runner` and new camera paths, while keeping compatibility code in the desktop app to open and check saved v0.2/v0.3 results (see [docs/legacy-flights.md](docs/legacy-flights.md) and [runner/CREDITS.md](runner/CREDITS.md#legacy-result-compatibility)).
+
+In addition, the initial `meridian-city` track structure (commit `59a5724`) was modeled on `virage-reference` from VIrage — using the same six zone kinds in the same order, with the same durations (60/60/60/51/46/172 s) and day/night transitions — while using different camera paths that have since been moved.
+
 ### DatUub/activity-workbench (`GPL-3.0-or-later`)
 
 Upstream repository: <https://github.com/DatUub/activity-workbench>

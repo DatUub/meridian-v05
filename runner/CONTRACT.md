@@ -1,6 +1,6 @@
 # Contract between Meridian and `meridian-runner`
 
-Written on 2026-12-24 from Meridian's own needs and from the M3a probe. Nothing here comes from VIrage. The runner's writer may propose changes; both sides change this file first.
+Written on 2026-12-24 from Meridian's own needs and from the M3a probe. The runner code, CLI contract, and camera paths are Meridian's own; the initial six-zone structure, ordering, durations (60/60/60/51/46/172 s), and day/night transitions of the first `meridian-city` track were modeled on `virage-reference` from [VIrage](https://github.com/VIrage-bench/VIrage) (see `CREDITS.md` and `runner/CREDITS.md`). The runner's writer may propose changes; both sides change this file first.
 
 ## Commands
 

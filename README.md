@@ -65,7 +65,7 @@ flowchart TB
 
 The runner starts the build (if its program starts the game as a second process, it works with that process), loads `runner_camera.dll`, waits until the world is loaded and the frames are steady, and flies the camera along the route. PresentMon captures the same process into `frames.csv` (`MsBetweenPresents` and `MsGPUBusy`), and the runner writes `result.json`. `freecam_run.rs` saves `freecam.json` and `gate_receipt.json`.
 
-Flights up to v0.3 were flown by another program, a port of VIrage. Meridian v0.4.0 no longer has its code or its tracks. Saved flights of it stay readable, but they are never compared with new ones.
+Flights up to v0.3 used a [VIrage](https://github.com/VIrage-bench/VIrage)-derived flight program. Meridian v0.4.0 replaces that runtime and its tracks with `meridian-runner` and new camera paths. Compatibility code remains for opening and checking saved flights, but old flights are never compared with new ones.
 
 ## Measurement & Receipt Verification
 
@@ -401,6 +401,6 @@ Meridian is free software: you can redistribute it and/or modify it under the te
 
 The flight program `meridian-runner` is Meridian's native Rust runner (`0.2.2`). Its script hook, camera, and addresses build on QFV and VIctory (GPL-3.0-or-later), steenax and sandbar (GPL-3.0), [ScriptHookVI](https://github.com/nanoeray/ScriptHookVI) (MIT) and its NativeDB copy (CC BY 4.0), and [VIper](https://github.com/viper-community/viper) (LGPL-2.1-or-later). The camera paths of `meridian-city` are by ERROR890 and BZRK, and `meridian-heavy` (`sky-run` and `blast-plaza`) is by BZRK. [runner/CREDITS.md](runner/CREDITS.md) names everyone, and [runner/SOURCES.md](runner/SOURCES.md) says what comes from where.
 
-Meridian v0.2 and v0.3 used a port of VIrage by The VIrage Team (GPL-3.0-or-later). Meridian v0.4.0 introduced our native flight runner. See [Legacy flights](docs/legacy-flights.md) for retired releases, historical source and guidance on comparing results.
+Meridian v0.2 and v0.3 flew with [VIrage](https://github.com/VIrage-bench/VIrage) by The VIrage Team (`GPL-3.0-or-later`) and a port of it. Meridian v0.4.0 replaced that runtime, its DLL, and its tracks with `meridian-runner` and new camera paths (the initial `meridian-city` 6-zone structure and durations were modeled on `virage-reference`). The desktop app retains legacy result compatibility for opening and checking saved v0.2/v0.3 results. See [CREDITS.md](CREDITS.md), [runner/CREDITS.md](runner/CREDITS.md#legacy-result-compatibility), and [Legacy flights](docs/legacy-flights.md).
 
 Bundled third-party files keep their own licenses: Intel PresentMon (`assets/activity-kit/tools/PresentMon.exe`, MIT license, copyright Intel Corporation), the embedded UI fonts Inter (`crates/meridian-egui/fonts/OFL-Inter.txt`, SIL OFL 1.1) and JetBrains Mono (`crates/meridian-egui/fonts/OFL-JetBrainsMono.txt`, SIL OFL 1.1), and the Activity Kit files under `assets/activity-kit` derived from the actiVIty program's kit (including its save files).

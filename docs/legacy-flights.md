@@ -1,6 +1,6 @@
 # Legacy flights in v0.2 and v0.3
 
-Dora Bench and Meridian used a port of VIrage by **The VIrage Team** (GPL-3.0-or-later) for flights in v0.2 and v0.3. Meridian switched to its own native flight runner in v0.4.0.
+Dora Bench and Meridian used [VIrage](https://github.com/VIrage-bench/VIrage) and a port of it by **The VIrage Team** (GPL-3.0-or-later) for flights in v0.2 and v0.3. Meridian switched to its own native flight runner in v0.4.0.
 
 ## Downloads and saved results
 
