@@ -97,8 +97,9 @@ try {
     New-Item -ItemType Directory -Force -Path $Target | Out-Null
     # A program that is still open cannot be replaced. This is found out before any file changes: an update that
     # stops in the middle leaves the new kit and runner beside the old Meridian.exe.
-    $locked = @(Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Object { $_.Extension -in ".exe", ".dll" } |
-        ForEach-Object { Join-Path $Target $_.FullName.Substring($payload.Length).TrimStart("\") } | Where-Object { Test-Path -LiteralPath $_ })
+    $payloadRoot = (Get-Item -LiteralPath $payload).FullName
+    $locked = @(Get-ChildItem -LiteralPath $payloadRoot -Recurse -File | Where-Object { $_.Extension -in ".exe", ".dll" } |
+        ForEach-Object { Join-Path $Target $_.FullName.Substring($payloadRoot.Length).TrimStart("\") } | Where-Object { Test-Path -LiteralPath $_ })
     for ($waited = 0; $locked; $waited++) {
         $locked = @($locked | Where-Object { try { [IO.File]::Open($_, "Open", "ReadWrite", "None").Close(); $false } catch { $true } })
         if (-not $locked) { break }
