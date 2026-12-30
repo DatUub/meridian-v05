@@ -125,8 +125,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $zip = "out\Meridian-$env:VERSION-update-win-x64.zip"
-          $channel = if ($env:IS_PRERELEASE -eq 'true') { @('--beta') } else { @() }
-          python tools/package.py manifest @channel $zip "$zip.sig" out
+          if ($env:IS_PRERELEASE -eq 'true') {
+            python tools/package.py manifest --beta $zip "$zip.sig" out
+          } else {
+            python tools/package.py manifest $zip "$zip.sig" out
+          }
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed with exit code $LASTEXITCODE." }
           $files = @(
             "Meridian-$env:VERSION-win-x64.zip",
@@ -160,8 +163,8 @@ jobs:
             gh release upload $env:TAG @assets --clobber
             if ($LASTEXITCODE -ne 0) { throw 'gh release upload failed.' }
           } else {
-            $flags = if ($env:IS_PRERELEASE -eq 'true') { @('--prerelease') } else { @('--latest') }
-            gh release create $env:TAG @assets --title $env:TAG --generate-notes @flags
+            $releaseFlag = if ($env:IS_PRERELEASE -eq 'true') { '--prerelease' } else { '--latest' }
+            gh release create $env:TAG @assets --title $env:TAG --generate-notes $releaseFlag
             if ($LASTEXITCODE -ne 0) { throw 'gh release create failed.' }
           }
 

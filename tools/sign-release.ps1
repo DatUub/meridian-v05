@@ -37,7 +37,10 @@ try {
     }
     & target\debug\examples\verify_update.exe $zip
     if ($LASTEXITCODE -ne 0) { throw 'Invalid update signature.' }
-    $channel = if ($Beta) { @('--beta') } else { @() }
-    python tools/package.py manifest @channel $zip "$zip.sig" out
+    if ($Beta) {
+        python tools/package.py manifest --beta $zip "$zip.sig" out
+    } else {
+        python tools/package.py manifest $zip "$zip.sig" out
+    }
     if ($LASTEXITCODE -ne 0) { throw 'Manifest generation failed.' }
 } finally { Pop-Location }
