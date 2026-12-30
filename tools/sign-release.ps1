@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
+    [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$')][string]$Version,
     [Parameter(Mandatory)][string]$KeyPath,
     [switch]$Beta
 )
@@ -28,7 +28,7 @@ try {
     $buffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
     try {
         $env:TAURI_PRIVATE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($buffer)
-        & node (Join-Path $cli 'tauri.js') signer sign --private-key-path $KeyPath $zip
+        & node (Join-Path $cli 'tauri.js') signer sign --private-key-path $KeyPath --app-version $Version $zip
     } finally {
         Remove-Item Env:TAURI_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($buffer)
