@@ -27,11 +27,11 @@ try {
     }
     $buffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
     try {
-        $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($buffer)
-        & node (Join-Path $cli 'tauri.js') signer sign --private-key-path $KeyPath --version $Version $zip
+        $env:TAURI_PRIVATE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($buffer)
+        & node (Join-Path $cli 'tauri.js') signer sign -v -f $KeyPath $zip
         if ($LASTEXITCODE -ne 0) { throw 'Signing failed.' }
     } finally {
-        Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
+        Remove-Item Env:TAURI_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($buffer)
         $password.Dispose()
     }
