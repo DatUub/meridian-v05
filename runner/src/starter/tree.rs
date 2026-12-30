@@ -33,6 +33,12 @@ impl Tree {
     /// Takes in `child`, which was started suspended, and lets it run. From
     /// here on the whole tree ends with the runner, see [`Tree::ends_with_us`].
     pub fn of(child: &Child) -> Result<Tree, String> {
+        Self::of_handle(child.as_raw_handle(), child.id())
+    }
+
+    /// Takes in a raw suspended process handle and its PID, puts it into a new
+    /// job object, and resumes its threads.
+    pub fn of_handle(process: HANDLE, pid: u32) -> Result<Tree, String> {
         // SAFETY: a new job without a name, and its handle is not inherited.
         let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if job.is_null() {
@@ -42,10 +48,10 @@ impl Tree {
         let tree = Tree { job: unsafe { OwnedHandle::from_raw_handle(job) } };
         tree.ends_with_us(true)?;
         // SAFETY: both handles are valid.
-        if unsafe { AssignProcessToJobObject(tree.handle(), child.as_raw_handle()) } == 0 {
+        if unsafe { AssignProcessToJobObject(tree.handle(), process) } == 0 {
             return Err(last_error("putting the build into the job"));
         }
-        resume(child.id())?;
+        resume(pid)?;
         Ok(tree)
     }
 

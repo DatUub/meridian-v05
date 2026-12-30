@@ -161,7 +161,13 @@ impl Deref for Game {
 
 impl Game {
     /// Starts the build in the folder `out`, with its output going there too.
+    /// When the runner itself is elevated (Administrator), untrusted `--build`
+    /// binaries are launched with a de-elevated Medium-integrity LUA token so
+    /// community builds never inherit Admin privileges (M2).
     pub fn start(target: &Target, out: &Path) -> Result<Game, String> {
+        if deelevate::is_current_process_elevated() {
+            return deelevate::spawn_game_deelevated(target, out);
+        }
         let file =
             |name: &str| std::fs::File::create(out.join(name)).map_err(|e| format!("{name}: {e}"));
         let mut c = std::process::Command::new(&target.exe);
@@ -1008,5 +1014,355 @@ mod tests {
         let e = failed.unwrap_err();
         assert!(e.starts_with("a test: writing into the game: Windows error "), "{e}");
         assert_eq!(before, after);
+    }
+
+    #[test]
+    fn deelevated_restricted_token_strips_elevation_and_quotes_args() {
+        let token = deelevate::deelevated_restricted_token().expect("LUA restricted token");
+        assert!(!deelevate::token_is_elevated(token.as_raw_handle()), "restricted token must not be elevated");
+
+        let cmd = deelevate::windows_command_line(
+            Path::new(r"D:\Builds\My Game\game.exe"),
+            &["--flag".into(), "with space".into(), r#"quote"and\"#.into()],
+        );
+        let text = String::from_utf16_lossy(&cmd[..cmd.len() - 1]);
+        assert_eq!(text, r#""D:\Builds\My Game\game.exe" --flag "with space" "quote\"and\\""#);
+    }
+}
+
+/// De-elevated Medium-integrity LUA token launcher for untrusted `--build` binaries (M2).
+mod deelevate {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::ffi::OsString;
+    use std::fs::OpenOptions;
+    use std::os::windows::ffi::OsStrExt;
+    use std::ptr::{null, null_mut};
+
+    const TOKEN_ASSIGN_PRIMARY: u32 = 0x0001;
+    const TOKEN_DUPLICATE: u32 = 0x0002;
+    const TOKEN_QUERY: u32 = 0x0008;
+    const TOKEN_ADJUST_DEFAULT: u32 = 0x0080;
+    const TOKEN_ELEVATION_CLASS: u32 = 20;
+    const TOKEN_INTEGRITY_LEVEL_CLASS: u32 = 25;
+    const LUA_TOKEN: u32 = 0x0004;
+    const SE_GROUP_INTEGRITY: u32 = 0x0000_0020;
+    const STARTF_USESTDHANDLES: u32 = 0x0000_0100;
+    const HANDLE_FLAG_INHERIT: u32 = 0x0000_0001;
+    const CREATE_UNICODE_ENVIRONMENT: u32 = 0x0000_0400;
+
+    #[repr(C)]
+    struct SidAndAttributes {
+        sid: *mut c_void,
+        attributes: u32,
+    }
+
+    #[repr(C)]
+    struct TokenMandatoryLabel {
+        label: SidAndAttributes,
+    }
+
+    #[repr(C)]
+    struct StartupInfoW {
+        cb: u32,
+        reserved: *mut u16,
+        desktop: *mut u16,
+        title: *mut u16,
+        x: u32,
+        y: u32,
+        x_size: u32,
+        y_size: u32,
+        x_count_chars: u32,
+        y_count_chars: u32,
+        fill_attribute: u32,
+        flags: u32,
+        show_window: u16,
+        cb_reserved2: u16,
+        lp_reserved2: *mut u8,
+        std_input: HANDLE,
+        std_output: HANDLE,
+        std_error: HANDLE,
+    }
+
+    #[repr(C)]
+    struct ProcessInformation {
+        process: HANDLE,
+        thread: HANDLE,
+        process_id: u32,
+        thread_id: u32,
+    }
+
+    #[link(name = "advapi32")]
+    unsafe extern "system" {
+        fn OpenProcessToken(process: HANDLE, desired_access: u32, token: *mut HANDLE) -> i32;
+        fn GetTokenInformation(
+            token: HANDLE,
+            class: u32,
+            info: *mut c_void,
+            len: u32,
+            ret_len: *mut u32,
+        ) -> i32;
+        fn CreateRestrictedToken(
+            existing_token: HANDLE,
+            flags: u32,
+            disable_sid_count: u32,
+            sids_to_disable: *const c_void,
+            delete_priv_count: u32,
+            privs_to_delete: *const c_void,
+            restricted_sid_count: u32,
+            sids_to_restrict: *const c_void,
+            new_token: *mut HANDLE,
+        ) -> i32;
+        fn ConvertStringSidToSidW(string_sid: *const u16, sid: *mut *mut c_void) -> i32;
+        fn GetLengthSid(sid: *mut c_void) -> u32;
+        fn SetTokenInformation(
+            token: HANDLE,
+            class: u32,
+            info: *const c_void,
+            len: u32,
+        ) -> i32;
+        fn CreateProcessAsUserW(
+            token: HANDLE,
+            app_name: *const u16,
+            cmd_line: *mut u16,
+            proc_attrs: *const c_void,
+            thread_attrs: *const c_void,
+            inherit_handles: i32,
+            creation_flags: u32,
+            environment: *const c_void,
+            current_dir: *const u16,
+            startup_info: *const StartupInfoW,
+            process_info: *mut ProcessInformation,
+        ) -> i32;
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn SetHandleInformation(object: HANDLE, mask: u32, flags: u32) -> i32;
+        fn LocalFree(mem: *mut c_void) -> *mut c_void;
+        fn TerminateProcess(process: HANDLE, exit_code: u32) -> i32;
+    }
+
+    pub(super) fn token_is_elevated(token: HANDLE) -> bool {
+        let mut elevation: u32 = 0;
+        let mut len: u32 = 0;
+        // SAFETY: valid token handle and 4-byte TokenElevation buffer.
+        let ok = unsafe {
+            GetTokenInformation(
+                token,
+                TOKEN_ELEVATION_CLASS,
+                (&raw mut elevation).cast(),
+                size_of::<u32>() as u32,
+                &raw mut len,
+            )
+        };
+        ok != 0 && elevation != 0
+    }
+
+    pub(super) fn is_current_process_elevated() -> bool {
+        let mut token: HANDLE = null_mut();
+        // SAFETY: GetCurrentProcess() pseudo-handle.
+        let ok = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut token) };
+        if ok == 0 || token.is_null() {
+            return false;
+        }
+        // SAFETY: newly opened token handle.
+        let owned = unsafe { OwnedHandle::from_raw_handle(token) };
+        token_is_elevated(owned.as_raw_handle())
+    }
+
+    /// Creates a restricted LUA primary token from the current process token and lowers its
+    /// integrity level to Medium (`S-1-16-8192`).
+    pub(super) fn deelevated_restricted_token() -> Result<OwnedHandle, String> {
+        let mut cur: HANDLE = null_mut();
+        let access = TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY | TOKEN_ADJUST_DEFAULT;
+        // SAFETY: GetCurrentProcess() pseudo-handle.
+        if unsafe { OpenProcessToken(GetCurrentProcess(), access, &raw mut cur) } == 0 || cur.is_null() {
+            return Err(last_error("opening current process token"));
+        }
+        // SAFETY: newly opened token handle.
+        let cur_owned = unsafe { OwnedHandle::from_raw_handle(cur) };
+
+        let mut restricted: HANDLE = null_mut();
+        // SAFETY: valid existing token; LUA_TOKEN strips Admin SID and elevated privileges.
+        if unsafe {
+            CreateRestrictedToken(
+                cur_owned.as_raw_handle(),
+                LUA_TOKEN,
+                0,
+                null(),
+                0,
+                null(),
+                0,
+                null(),
+                &raw mut restricted,
+            )
+        } == 0 || restricted.is_null()
+        {
+            return Err(last_error("creating LUA restricted token"));
+        }
+        // SAFETY: newly created restricted token handle.
+        let restricted_owned = unsafe { OwnedHandle::from_raw_handle(restricted) };
+
+        // Lower integrity level to Medium (S-1-16-8192) when running above Medium.
+        let sid_w: Vec<u16> = "S-1-16-8192\0".encode_utf16().collect();
+        let mut sid: *mut c_void = null_mut();
+        // SAFETY: valid NUL-terminated SID string; freed with LocalFree below.
+        if unsafe { ConvertStringSidToSidW(sid_w.as_ptr(), &raw mut sid) } != 0 && !sid.is_null() {
+            let label = TokenMandatoryLabel {
+                label: SidAndAttributes { sid, attributes: SE_GROUP_INTEGRITY },
+            };
+            let len = size_of::<TokenMandatoryLabel>() as u32 + unsafe { GetLengthSid(sid) };
+            let _ = unsafe {
+                SetTokenInformation(
+                    restricted_owned.as_raw_handle(),
+                    TOKEN_INTEGRITY_LEVEL_CLASS,
+                    (&raw const label).cast(),
+                    len,
+                )
+            };
+            unsafe { LocalFree(sid) };
+        }
+        Ok(restricted_owned)
+    }
+
+    fn quote_arg(arg: &str) -> String {
+        if !arg.is_empty() && !arg.chars().any(|c| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '"')) {
+            return arg.to_string();
+        }
+        let mut out = String::with_capacity(arg.len() + 2);
+        out.push('"');
+        let mut backslashes = 0usize;
+        for ch in arg.chars() {
+            match ch {
+                '\\' => backslashes += 1,
+                '"' => {
+                    for _ in 0..(backslashes * 2 + 1) {
+                        out.push('\\');
+                    }
+                    out.push('"');
+                    backslashes = 0;
+                }
+                _ => {
+                    for _ in 0..backslashes {
+                        out.push('\\');
+                    }
+                    backslashes = 0;
+                    out.push(ch);
+                }
+            }
+        }
+        for _ in 0..(backslashes * 2) {
+            out.push('\\');
+        }
+        out.push('"');
+        out
+    }
+
+    pub(super) fn windows_command_line(exe: &Path, args: &[String]) -> Vec<u16> {
+        let mut cmd = quote_arg(&exe.to_string_lossy());
+        for arg in args {
+            cmd.push(' ');
+            cmd.push_str(&quote_arg(arg));
+        }
+        cmd.encode_utf16().chain([0]).collect()
+    }
+
+    fn merged_env_block(changes: &[(String, Option<String>)]) -> Vec<u16> {
+        // Case-insensitive keys on Windows; keep canonical casing of last write.
+        let mut map: BTreeMap<String, (OsString, OsString)> = BTreeMap::new();
+        for (k, v) in std::env::vars_os() {
+            map.insert(k.to_string_lossy().to_ascii_uppercase(), (k, v));
+        }
+        for (name, value) in changes {
+            let upper = name.to_ascii_uppercase();
+            match value {
+                Some(val) => {
+                    map.insert(upper, (OsString::from(name), OsString::from(val)));
+                }
+                None => {
+                    map.remove(&upper);
+                }
+            }
+        }
+        let mut block = Vec::new();
+        for (_, (k, v)) in map {
+            block.extend(k.encode_wide());
+            block.push(b'=' as u16);
+            block.extend(v.encode_wide());
+            block.push(0);
+        }
+        block.push(0);
+        block
+    }
+
+    fn make_inheritable(handle: HANDLE) -> Result<(), String> {
+        // SAFETY: valid file handle owned by this function.
+        if unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) } == 0 {
+            return Err(last_error("marking stdio handle inheritable"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn spawn_game_deelevated(target: &Target, out: &Path) -> Result<Game, String> {
+        let failed = |e: String| format!("{} did not start (de-elevated): {e}", target.exe.display());
+        let token = deelevated_restricted_token().map_err(&failed)?;
+
+        let nul_in = OpenOptions::new().read(true).open("NUL").map_err(|e| failed(format!("NUL: {e}")))?;
+        let stdout_f = std::fs::File::create(out.join(STDOUT)).map_err(|e| failed(format!("{STDOUT}: {e}")))?;
+        let stderr_f = std::fs::File::create(out.join(STDERR)).map_err(|e| failed(format!("{STDERR}: {e}")))?;
+        make_inheritable(nul_in.as_raw_handle()).map_err(&failed)?;
+        make_inheritable(stdout_f.as_raw_handle()).map_err(&failed)?;
+        make_inheritable(stderr_f.as_raw_handle()).map_err(&failed)?;
+
+        let app_w = wide(target.exe.as_os_str());
+        let mut cmd_w = windows_command_line(&target.exe, &target.args);
+        let cwd_w = wide(out.as_os_str());
+        let env_w = merged_env_block(&target.env);
+
+        // SAFETY: zero-initialized STARTUPINFOW and PROCESS_INFORMATION.
+        let mut si: StartupInfoW = unsafe { zeroed() };
+        si.cb = size_of::<StartupInfoW>() as u32;
+        si.flags = STARTF_USESTDHANDLES;
+        si.std_input = nul_in.as_raw_handle();
+        si.std_output = stdout_f.as_raw_handle();
+        si.std_error = stderr_f.as_raw_handle();
+        let mut pi: ProcessInformation = unsafe { zeroed() };
+
+        // SAFETY: restricted token from current process requires no SeAssignPrimaryTokenPrivilege.
+        let ok = unsafe {
+            CreateProcessAsUserW(
+                token.as_raw_handle(),
+                app_w.as_ptr(),
+                cmd_w.as_mut_ptr(),
+                null(),
+                null(),
+                1, // bInheritHandles = TRUE
+                CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT,
+                env_w.as_ptr().cast(),
+                cwd_w.as_ptr(),
+                &raw const si,
+                &raw mut pi,
+            )
+        };
+        if ok == 0 {
+            return Err(failed(last_error("CreateProcessAsUserW")));
+        }
+        // SAFETY: process and thread handles returned by CreateProcessAsUserW.
+        let proc_owned = unsafe { OwnedHandle::from_raw_handle(pi.process) };
+        unsafe { CloseHandle(pi.thread) };
+
+        match Tree::of_handle(proc_owned.as_raw_handle(), pi.process_id) {
+            Ok(tree) => Ok(Game {
+                tree,
+                members: vec![Member::new(proc_owned, pi.process_id)],
+                looked: 0,
+                game: None,
+            }),
+            Err(e) => {
+                unsafe { TerminateProcess(proc_owned.as_raw_handle(), 1) };
+                Err(failed(e))
+            }
+        }
     }
 }
