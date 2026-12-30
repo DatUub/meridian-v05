@@ -1,10 +1,10 @@
 {
   "version": "0.5.0-rc.1",
-  "notes": "Meridian v0.5.0-rc.1: removed Gate Rubric v3 (G0-G6) verdicts/UI/ZIP artifacts in favor of pure measurement validity & objective receipt metadata; NVIDIA heap UAC/readback fix, Run Queue race & atomic batch removal, fixed-overlay popups, scoped CLI --help, stricter POSIX/issue_report scrubbing & System32/delete hardening, and adaptive compile-timeout retry scaling.",
-  "pub_date": "2026-12-30T15:33:53Z",
+  "notes": "Meridian 0.5.0-rc.1",
+  "pub_date": "2026-12-30T19:26:10Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUb1N5VEZXS2NkbEZCYlEvNzdldXVybFdaSW1MOFN1L1kxZndCb05zUlJ4anI5cTJJWWFycHBBNndxeUNSY05xWWFvT2tTc1c2TUVhTXZFWWMxR1NVNzBlQ3VjLzlnV0FFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjQ0NzkyCWZpbGU6TWVyaWRpYW4tMC41LjAtcmMuMS11cGRhdGUtd2luLXg2NC56aXAJdmVyc2lvbjowLjUuMC1yYy4xCmo4c2JKdk1zM0x2MVU5c2E2M0RHNDM5S0hBVXZkaEVoR280QVF5NGpDQ0gwYjZINzkvUzlvVldjZEVEaFc3MERSQk40S1hxQm1BSWFVZ3YyQWZUMEJ3PT0K",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUb1N5VEZXS2NkbENSRm1ZUVBvdFRtNUZXUXpNaVpBWFFWQTJiTlU4NVVZM2tXYWQzQWhiYzhIcWRwUGNVYmZLS0Q0dE0reWFoQVd3TXkxYjhuOFZLSmU4OWZsVHdja2c0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjU4NjIwCWZpbGU6TWVyaWRpYW4tMC41LjAtcmMuMS11cGRhdGUtd2luLXg2NC56aXAKMFpudUVRSnBETVEydTRvMkoySHZYeVlYTWpIRXhvMmFhNWR6SWhlQjdLVlFldU9GaGZxeWZjZ25xYVBKRGE3emNrZGNadjlwV3dhdjZ0VkZxTjAzREE9PQo=",
       "url": "https://github.com/ERROR890/meridian/releases/download/v0.5.0-rc.1/Meridian-0.5.0-rc.1-update-win-x64.zip"
     }
   }
